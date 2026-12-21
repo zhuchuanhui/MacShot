@@ -415,6 +415,7 @@ struct MacShot {
     overlay_texture: Option<egui::TextureHandle>,
     annotation_preview_texture: Option<egui::TextureHandle>,
     annotation_preview_key: Option<AnnotationPreviewKey>,
+    evidence_thumbnail_textures: HashMap<PathBuf, egui::TextureHandle>,
     crop_selection: Option<egui::Rect>,
     crop_drag_start: Option<egui::Pos2>,
     edit_tool: EditTool,
@@ -992,6 +993,8 @@ impl AppLanguage {
             }
             "‹ 前へ" => ["‹ Previous", "‹ 上一张", "‹ 上一張"],
             "次へ ›" => ["Next ›", "下一张 ›", "下一張 ›"],
+            "前後の画像" => ["Nearby Images", "前后图片", "前後圖片"],
+            "現在" => ["Current", "当前", "目前"],
             "保存して次へ" => ["Save & Next", "保存并继续", "儲存並繼續"],
             "未保存の編集があります" => {
                 ["Unsaved Edits", "有未保存的编辑", "有未儲存的編輯"]
@@ -4272,6 +4275,7 @@ impl Default for MacShot {
             overlay_texture: None,
             annotation_preview_texture: None,
             annotation_preview_key: None,
+            evidence_thumbnail_textures: HashMap::new(),
             crop_selection: None,
             crop_drag_start: None,
             edit_tool: EditTool::Crop,
@@ -12606,6 +12610,11 @@ impl MacShot {
                     self.left_image = Some(DynamicImage::ImageRgba8(image));
                     let folder = self.save_folder.clone().unwrap_or_else(default_save_folder);
                     self.evidence_files = evidence_images(&folder);
+                    self.editing_queue = self.evidence_files.clone();
+                    self.editing_index = self
+                        .editing_queue
+                        .iter()
+                        .position(|evidence_path| Some(evidence_path) == self.left_path.as_ref());
                     self.recording_files = recording_files(&folder);
                     self.left_texture = None;
                     self.crop_selection = None;
@@ -13078,6 +13087,99 @@ impl MacShot {
             .as_ref()
             .or(self.left_texture.as_ref())
             .map(egui::TextureHandle::id)
+    }
+
+    fn evidence_thumbnail_texture(
+        &mut self,
+        ctx: &egui::Context,
+        path: &Path,
+    ) -> Option<egui::TextureId> {
+        if !self.evidence_thumbnail_textures.contains_key(path) {
+            let image = image::open(path).ok()?.thumbnail(240, 150).to_rgba8();
+            let size = [image.width() as usize, image.height() as usize];
+            let color = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+            self.evidence_thumbnail_textures.insert(
+                path.to_path_buf(),
+                ctx.load_texture(
+                    format!("evidence-thumbnail-{}", path.display()),
+                    color,
+                    egui::TextureOptions::LINEAR,
+                ),
+            );
+        }
+        self.evidence_thumbnail_textures
+            .get(path)
+            .map(egui::TextureHandle::id)
+    }
+
+    fn show_expanded_evidence_thumbnails(&mut self, ui: &mut egui::Ui) {
+        let Some(index) = self.editing_index else {
+            return;
+        };
+        let previous = index
+            .checked_sub(1)
+            .and_then(|index| self.editing_queue.get(index).cloned());
+        let current = self.left_path.clone();
+        let next = self.editing_queue.get(index + 1).cloned();
+        let visible_paths: HashSet<_> = previous.iter().chain(next.iter()).cloned().collect();
+        self.evidence_thumbnail_textures
+            .retain(|path, _| visible_paths.contains(path));
+        let current_texture = self.capture_preview_texture(ui.ctx());
+        let mut move_direction = None;
+
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                egui::RichText::new(self.language.text("前後の画像"))
+                    .size(11.0)
+                    .color(TEXT_MUTED),
+            );
+            for (direction, path, caption) in [
+                (-1, previous.as_ref(), "‹ 前へ"),
+                (0, current.as_ref(), "現在"),
+                (1, next.as_ref(), "次へ ›"),
+            ] {
+                let Some(path) = path else {
+                    continue;
+                };
+                let texture = if direction == 0 {
+                    current_texture
+                } else {
+                    self.evidence_thumbnail_texture(ui.ctx(), path)
+                };
+                let Some(texture) = texture else {
+                    continue;
+                };
+                egui::Frame::group(ui.style())
+                    .fill(if direction == 0 {
+                        egui::Color32::from_rgb(239, 233, 248)
+                    } else {
+                        egui::Color32::WHITE
+                    })
+                    .show(ui, |ui| {
+                        ui.vertical_centered(|ui| {
+                            ui.label(egui::RichText::new(self.language.text(caption)).size(10.0));
+                            let image = egui::Image::new((texture, egui::vec2(132.0, 76.0)));
+                            let response = if direction == 0 {
+                                ui.add(image)
+                            } else {
+                                ui.add(image.sense(egui::Sense::click()))
+                            };
+                            if direction != 0 && response.clicked() {
+                                move_direction = Some(direction);
+                            }
+                            let name = path.file_name().unwrap_or_default().to_string_lossy();
+                            ui.label(
+                                egui::RichText::new(name.as_ref())
+                                    .size(9.0)
+                                    .color(TEXT_MUTED),
+                            );
+                        });
+                    });
+            }
+        });
+        if let Some(direction) = move_direction {
+            self.move_in_edit_queue(direction);
+        }
     }
 
     fn show_clickable_capture_preview(&mut self, ui: &mut egui::Ui) {
@@ -14747,6 +14849,37 @@ impl MacShot {
                                 .color(TEXT_MUTED),
                             );
                         }
+                        if let Some(index) = self.editing_index {
+                            ui.separator();
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} / {}",
+                                    index + 1,
+                                    self.editing_queue.len()
+                                ))
+                                .size(11.0)
+                                .strong(),
+                            );
+                            if ui
+                                .add_enabled(
+                                    index > 0,
+                                    egui::Button::new(self.language.text("‹ 前へ")),
+                                )
+                                .clicked()
+                            {
+                                self.move_in_edit_queue(-1);
+                            }
+                            let has_next = index + 1 < self.editing_queue.len();
+                            if ui
+                                .add_enabled(
+                                    has_next,
+                                    egui::Button::new(self.language.text("次へ ›")),
+                                )
+                                .clicked()
+                            {
+                                self.move_in_edit_queue(1);
+                            }
+                        }
                         if ui
                             .add_enabled(
                                 self.left_image.is_some(),
@@ -14834,6 +14967,8 @@ impl MacShot {
                 )
                 .show(editor_ctx, |ui| {
                     if self.left_image.is_some() {
+                        self.show_expanded_evidence_thumbnails(ui);
+                        ui.add_space(8.0);
                         ui.centered_and_justified(|ui| self.show_croppable_image(ui));
                     }
                 });

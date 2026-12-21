@@ -1,5 +1,12 @@
 # Project Status
 
+## 拡大編集画面から画像を移動 — 2026-12-21
+
+- 拡大編集画面に「前へ」「次へ」、画像位置、および前後画像の小さなサムネイルを追加しました。撮影直後の画像も保存済み画像一覧の並びに接続し、サムネイルを押して移動できます。注釈や切り抜きが未保存の場合は既存の保存・破棄・編集継続確認を使います。
+- `cargo fmt --all -- --check`、macOS arm64とWindows x64 GNUの`cargo check --all-targets --locked --offline`および`cargo build --release --locked --offline`、`git diff --check`が成功しました。xcapの既存非推奨警告3件があります。自動テストおよび実画面での移動操作は未確認です。
+- v1.14.0の完成済み.appは`output/release/MacShot-v1.14.0-macos-arm64/MacShot.app`（arm64、bundle ID `com.macshot.app`、version `1.14.0`）。Apple Development署名、プライバシー説明文、deep/strict検証、release実行ファイルとのUUID一致を確認しました。Windows実機動作は未確認です。
+- macOS arm64 ZIPのSHA-256は`285e8aa302ea390951c0c0393a3d9e614535149b98b10ad2511ee3dc97422cfd`、Windows x64 ZIPは`59d4bafcd72cfd862b974ce9c700d9a46bc5d1f4870ca2122e5b88cb1d17bd06`です。各ZIPの整合性とWindows実行ファイルのPE32+ x86-64形式を確認しました。
+
 ## v1.13.0 Release — 2026-11-04
 
 - 撮影後の画像をクリップボードへコピーする機能と、注釈を反映した編集画像を「画像をコピー」で送る機能を追加しました。利用者向け画像共有機能の追加としてminor更新です。
