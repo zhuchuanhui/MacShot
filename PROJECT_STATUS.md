@@ -6,6 +6,7 @@
 - `cargo fmt --all -- --check`、macOS arm64とWindows x64 GNUの`cargo check --all-targets --locked --offline`および`cargo build --release --locked --offline`、`git diff --check`が成功しました。xcapの既存非推奨警告3件があります。自動テストおよび実画面での移動操作は未確認です。
 - 確認用アプリは`output/review-expanded-side-arrows-20261222/MacShot.app`（arm64、bundle ID `com.macshot.app`、version `1.14.0`）。Apple Development署名、プライバシー説明文、deep/strict検証、release実行ファイルとのUUID一致を確認しました。Windows実機動作は未確認です。
 - macOS arm64 ZIPのSHA-256は`4c7404615bf1175085d400b1771e4b894e5be550ccce0d3341fb4f2016600485`、Windows x64 ZIPは`4bedebf02112c174ce4a9805ad7119b36e010be8343cf4f5b4a7396e5551338f`です。各ZIPの整合性とWindows実行ファイルのPE32+ x86-64形式を確認しました。
+- [GitHub Release v1.14.1](https://github.com/zhuchuanhui/MacShot/releases/tag/v1.14.1)を公開し、published・非prerelease・Latest、添付4ファイルを確認しました。Releaseから再取得した両ZIPもチェックサム一致とZIP検査に成功しました。タグは機能コミット`22cc4cf52adb5c537cad628cec652d4e93dc3bb1`です。GitHub Actions workflow/CI runはありません。production deploymentは行っていません。
 - [GitHub Release v1.14.0](https://github.com/zhuchuanhui/MacShot/releases/tag/v1.14.0)を公開し、published・非prerelease・Latest、添付4ファイルを確認しました。Releaseから再取得した両ZIPもチェックサム一致とZIP検査に成功しました。タグは機能コミット`43ee51dfed35be5e824ddb0aa5308c8d78b87032`です。GitHub Actions workflow/CI runはありません。production deploymentは行っていません。
 
 ## v1.13.0 Release — 2026-11-04
